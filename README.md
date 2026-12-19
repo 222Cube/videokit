@@ -1,41 +1,43 @@
 # videokit
 
-**OpenAI GPT-6.3 Astra 视频联合编码的低配版**（非官方）。
+**A low-fi, unofficial homage to OpenAI GPT-6.3 Astra's joint video encoding.**
 
-**设计理念**：模仿人类看视频的「眼睛 + 外周神经」——人眼不会把每一帧都原样塞给大脑，而是先忽略重复的画面、盯住关键的变化，由视网膜 / 外周神经把「变化、对象、文字」这些少量重要信息送给大脑（大模型）。
+**Design philosophy** — copy how humans watch video. The eye does not shove every frame into the brain: it ignores repeated images, locks onto what changes, and lets retinal / peripheral nerves pass only a small amount of meaningful information — changes, objects, text — up to the brain (the LLM).
 
-这个项目用 Python 和现成的 OpenCV / RapidOCR 等轮子，把这套思路用代码拼出来：**抽帧 → 感知哈希去重 → 对象跟踪 / OCR → 事件与图文报告**。不调用模型 API、不训练，只做本地预处理。
+This project builds that idea in Python using off-the-shelf OpenCV / RapidOCR and friends: **sample frames → perceptual-hash dedupe → object tracking / OCR → event timeline + illustrated report**. No model API calls, no training — just local preprocessing.
 
-> OpenAI 的 GPT-6.3 Astra 在模型内部对多个视频帧做联合编码，比逐帧处理用的 token 更少。我们做不了模型内部那层，就在**喂给模型之前**先把冗余帧筛掉、把对象/文字/关键事件压成更少的输入。——低配，但本地、免费、可改。
+> OpenAI's GPT-6.3 Astra jointly encodes multiple video frames inside the model, using fewer tokens than frame-by-frame processing. We can't touch that inner layer, so we do the cheap part *before* the model: drop redundant frames and squeeze objects / text / key events into fewer inputs. Low-fi, but local, free and hackable.
 >
-> 早期原型（2026-12-18 起）。公开出来是想找人一起用、一起挑毛病。
+> Early prototype (since 2026-12-18). Published to find people to use it and poke holes in it.
 
-## 能干什么
+中文版：[README.zh-CN.md](README.zh-CN.md)
 
-- `probe(video)`：时长 / 分辨率 / fps
-- `scan(video, fps=1, threshold=8)`：按 fps 抽帧；64-bit dHash 与**上一张留下的关键帧**比，汉明距离 ≥ 阈值才留下 → 返回 `events`（t / dh / mad）和 token 估算
-- `revisit(video, t0, t1, fps=8)` 或 `scan(..., start=, duration=)`：对某段视频高帧率回看（时间戳仍是全片的）
-- `track_object(video, bbox_norm, fps=10)`：OpenCV `TrackerMIL` + HSV 颜色直方图 + bbox 位移/速度；`motion_tags()` 给粗的 moving/still
-- `crop_around(video, t, bbox_norm, pad=1.5)`：按对象附近裁一小块（留给 OCR / 给模型看）
-- `ocr_image(image)` / `ocr_around(...)`：RapidOCR 本地中文 OCR
-- `analyze(...)` / `digest(...)`：把 `scan` 事件和 `track` 状态合成几行文字摘要
-- `build_report(...)`：产出 Markdown/HTML 图文报告（图片用 data URI 内嵌）
+## What it does
 
-**Token 估算**：用公开锚点 768×432 约 404 image tokens/帧（不是某个 tokenizer 的精确值，只是前后比较的尺子）。
+- `probe(video)` — duration / resolution / fps
+- `scan(video, fps=1, threshold=8)` — sample at `fps`; compare a 64-bit dHash against the **last kept** key frame, keep the frame only if the Hamming distance is ≥ `threshold`; returns `events` (t / dh / mad) plus a token estimate
+- `revisit(video, t0, t1, fps=8)` or `scan(..., start=, duration=)` — re-sample a time window at a higher fps (timestamps stay in the original timeline)
+- `track_object(video, bbox_norm, fps=10)` — OpenCV `TrackerMIL` + HSV colour histogram + bbox motion / speed; `motion_tags()` gives a coarse moving/still tag
+- `crop_around(video, t, bbox_norm, pad=1.5)` — crop a patch around the object (for OCR, or to show a model)
+- `ocr_image(image)` / `ocr_around(...)` — RapidOCR, local Chinese OCR
+- `analyze(...)` / `digest(...)` — fuse `scan` events with `track` state into a few lines of text
+- `build_report(...)` — Markdown/HTML illustrated report (images embedded as data URIs)
 
-## 安装
+**Token estimate**: a public anchor of ~404 image tokens per 768×432 frame (not an exact count for any particular tokenizer — just a yardstick for before/after).
 
-Python 3.9+。
+## Install
+
+Python 3.9+.
 
 ```bash
 pip install -r requirements.txt
 ```
 
-`imageio-ffmpeg` 自带 ffmpeg；如果 PATH 上已有 ffmpeg 也会用。
+`imageio-ffmpeg` ships its own ffmpeg; an ffmpeg on PATH is also used.
 
-> 代码里会先找同级的 `工具库/pylibs`、`工具库/pylib_img`（作者本地放依赖的目录），没有就回退到普通的 import / PATH 上的 ffmpeg。公开克隆时正常 pip 安装即可。
+> The code first looks for sibling `工具库/pylibs` and `工具库/pylib_img` folders (the author's local dependency directory), then falls back to normal imports / ffmpeg on PATH. A normal `pip install` is all a clone needs.
 
-## 快速开始
+## Quick start
 
 ```python
 import videokit
@@ -44,45 +46,45 @@ r = videokit.scan("video.mp4", fps=1.0, threshold=8)
 print(r["sampled_frames"], "->", r["kept_frames"], "frames; saved", r["saved_pct"], "%")
 print([e["t"] for e in r["events"]])
 
-# 高帧率回看某一段
+# revisit a segment at a higher frame rate
 r2 = videokit.revisit("video.mp4", 72, 80, fps=4.0, threshold=8)
 
-# 第一帧框住的归一化 bbox: (x0, y0, x1, y1) ∈ [0,1]
+# normalized bbox in the first frame: (x0, y0, x1, y1) in [0, 1]
 tr = videokit.track_object("video.mp4", (0.30, 0.40, 0.50, 0.65), fps=10.0)
 
-# 从截图读字（本地 OCR）
+# read text from a screenshot (local OCR)
 print(videokit.ocr_image("frame.jpg")[:3])
 
-# scan + track → 文字摘要
+# scan + track → a short text digest
 p = videokit.analyze("video.mp4", bbox_norm=(0.30, 0.40, 0.50, 0.65))
 print(videokit.digest(p))
 ```
 
-CLI：
+CLI:
 
 ```bash
 python -m videokit video.mp4 --fps 1 --threshold 8 --sheet sheet.png
 python -m videokit.report video.mp4 out_dir --max-frames 12
 ```
 
-## 这是从哪来的（实测 / 坑）
+## Where this came from (measurements / caveats)
 
-- 对**几乎不动的录屏**：4 秒 60fps → 1fps 抽 4 帧，留 1 帧（tokens 1616 → 404，省 75%）
-- 对**一直在动的游戏画面**：183 秒 → 1fps 抽 182 帧，留 85 帧（省 53.3%）
-- 去重只省「重复」；真正省的是**只给模型看挑出来的关键帧**。还没有做「去重前后答案质量」的 A/B 评测——这是下一步。
-- TrackerMIL 对每步位移敏感：合成测试里 5fps 跟丢、10–15fps 跟住。初始 bbox 要人给；遮挡后重认还没做。
-- OCR 用的是 RapidOCR（rapidocr_onnxruntime）自带的中文 ONNX 模型；第一次跑要加载几秒。
-- 图文报告的图片用 base64 嵌在 md/html 里，不依赖相对路径；某些 Markdown 预览器会不显示 data URI，用浏览器开 `report.html` 最稳。
-- 轨迹/语义动作（「在发射」「在挨打」）还没做，现在只有位移、颜色相关度和粗的 moving/still。
+- **Nearly static screen recording**: 4 s at 60 fps → sampled 4 frames at 1 fps, kept 1 (tokens 1616 → 404, 75% saved).
+- **Fast-moving game footage**: 183 s → sampled 182 frames at 1 fps, kept 85 (53.3% saved).
+- Dedupe only removes duplicates. The real saving is **showing the model only the chosen key frames**. We have not done an A/B on answer quality before/after dedupe yet — that is the next step.
+- TrackerMIL is sensitive to per-step displacement: in a synthetic test 5 fps lost the object, 10–15 fps tracked it. The initial bbox must be supplied manually; occlusion re-identification is not implemented.
+- OCR uses RapidOCR's (rapidocr_onnxruntime) bundled Chinese ONNX models; the first call takes a few seconds to load.
+- Report images are base64 data URIs embedded in md/html — no relative paths. Some Markdown previewers will not render data URIs; open `report.html` in a browser.
+- Semantic actions ("shooting", "getting hit") are not implemented yet; currently only displacement, colour correlation and a coarse moving/still tag.
 
-## 相关工具（不是我们发明的）
+## Related tools (not invented here)
 
-- [PySceneDetect](https://github.com/Breakthrough/PySceneDetect) — 场景切换检测
+- [PySceneDetect](https://github.com/Breakthrough/PySceneDetect) — scene-cut detection
 - [ImageHash](https://github.com/JohannesBuchner/imagehash) — aHash/pHash/dHash/wHash
-- [videohash](https://github.com/akamhy/videohash) — 视频级近重复检测
-- [Video_Page_Extractor](https://github.com/davidhc1230/Video_Page_Extractor) — PHash + SSIM 选稳定帧
+- [videohash](https://github.com/akamhy/videohash) — near-duplicate video detection
+- [Video_Page_Extractor](https://github.com/davidhc1230/Video_Page_Extractor) — PHash + SSIM stable-frame selection
 
-去重/关键帧不是新点子；这个仓库只是想给「给大模型省 token 的主动看视频」搭一套能自己调参的小工具。
+Dedupe/keyframes are not a new idea; this repo is just a small, tunable kit for "active video reading under a token budget".
 
 ## LICENSE
 
