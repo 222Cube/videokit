@@ -5,8 +5,10 @@ from .objects import track_object, motion_tags, crop_around
 from .pipeline import analyze, digest
 from .report import build_report, choose_events
 from .ocr import ocr_image, ocr_around
+from .audio import extract_audio, audio_tokens, audio_highlights
 
 __all__ = ["ffmpeg_exe", "probe", "read_gray_frames", "dhash64", "hamming", "scan", "save_sheet",
            "revisit", "track_object", "motion_tags", "crop_around", "analyze", "digest",
-           "build_report", "choose_events", "ocr_image", "ocr_around"]
+           "build_report", "choose_events", "ocr_image", "ocr_around",
+           "extract_audio", "audio_tokens", "audio_highlights"]
 __version__ = "0.2.0"
