@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "VideoKit",
-    "description": "Token-lean local video inspection: dHash key-frame scan, high-fps revisit, OpenCV object tracking, local OCR and compact text digests. Adds one tool, videokit (actions: scan, revisit, track, ocr, analyze). Needs Python 3.9+ with requirements.txt installed. All work is local; no model API calls."
+    "description": "Low-fi composite video + audio plugin for agents: dHash key-frame scan, high-fps revisit, OpenCV tracking, local OCR, 50 ms DSP audio tokens and compact text digests. Adds one tool, videokit (actions: scan, revisit, track, ocr, analyze, audio). Needs Python 3.9+ with requirements.txt installed. All work is local; no model API calls."
   }
 }
