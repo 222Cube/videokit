@@ -1,10 +1,12 @@
-# videokit — a low-fi, unofficial take on OpenAI GPT-6.3 Astra's joint video encoding
+# videokit — a low-fi, unofficial take on OpenAI GPT-6.3 Astra's joint video and audio encoding
 
-**Design philosophy** — copy how humans watch video. The eye does not shove every frame into the brain: it ignores repeated images, locks onto what changes, and lets retinal / peripheral nerves pass only a small amount of meaningful information — changes, objects, text — up to the brain (the LLM).
+**Two Astra signatures, rebuilt from spare parts.** A composite plugin that pairs (1) **video key-frame dedupe** — dHash sampling, tracking, OCR — with (2) **low-fi audio tokens** — 50 ms DSP features, onset highlights and per-event audio annotations.
 
-This project builds that idea in Python using off-the-shelf OpenCV / RapidOCR and friends: **sample frames → perceptual-hash dedupe → object tracking / OCR → event timeline + illustrated report**. No model API calls, no training — just local preprocessing.
+**Design philosophy** — copy how humans watch and hear video. The eye does not shove every frame into the brain: it ignores repeated images, locks onto what changes, and lets retinal / peripheral nerves pass only a small amount of meaningful information — changes, objects, text, and sound — up to the brain (the LLM).
 
-> OpenAI's GPT-6.3 Astra jointly encodes multiple video frames inside the model, using fewer tokens than frame-by-frame processing. We can't touch that inner layer, so we do the cheap part *before* the model: drop redundant frames and squeeze objects / text / key events into fewer inputs. Low-fi, but local, free and hackable.
+This project builds that idea in Python using off-the-shelf OpenCV / RapidOCR and friends: **sample frames → perceptual-hash dedupe → object tracking / OCR → 50 ms audio features → event timeline + illustrated report**. No model API calls, no training — just local preprocessing.
+
+> OpenAI's GPT-6.3 Astra jointly encodes multiple video frames inside the model, using fewer tokens than frame-by-frame processing, and takes audio natively as tokens. We can't touch that inner layer, so we do the cheap part *before* the model: drop redundant frames, squeeze objects / text / key events into fewer inputs, and summarise the soundtrack as a few onset highlights. Low-fi, but local, free and hackable.
 >
 > Early prototype (since 2026-12-18). Published to find people to use it and poke holes in it.
 
