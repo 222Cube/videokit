@@ -52,8 +52,8 @@ const PARAMETERS = {
   properties: {
     action: {
       type: 'string',
-      enum: ['scan', 'revisit', 'track', 'ocr', 'analyze'],
-      description: 'scan: sample and dHash-dedupe a video, with a token estimate. revisit: sample a [t0,t1] window. track: follow one object from a first-frame bbox. ocr: read text from an image, or from a video crop. analyze: scan + optional track, returned as a short text digest.',
+      enum: ['scan', 'revisit', 'track', 'ocr', 'analyze', 'audio'],
+      description: 'scan: sample and dHash-dedupe a video, with a token estimate. revisit: sample a [t0,t1] window. track: follow one object from a first-frame bbox. ocr: read text from an image, or from a video crop. analyze: scan + optional track + audio features, returned as a short text digest. audio: low-fi audio tokens (50 ms DSP feature blocks) with highlights.',
     },
     video: { type: 'string', description: 'Path to a local video file (scan/revisit/track/analyze).' },
     fps: { type: 'number', description: 'Sampling fps. Default: 1 for scan; 8 for revisit; 10 for track.' },
@@ -67,7 +67,7 @@ const PARAMETERS = {
     scan_fps: { type: 'number', description: 'analyze: scan sampling fps (default 1).' },
     track_fps: { type: 'number', description: 'analyze: tracking fps (default 10).' },
     with_audio: { type: 'boolean', description: 'scan: add estimated audio tokens (20 tokens/s).' },
-    max_rows: { type: 'number', description: 'track: max rows to return (default 30; longer tracks are downsampled).' },
+    max_rows: { type: 'number', description: 'track/audio: max rows/highlights to return (default 30 for track; 12 for audio).' },
   },
   required: ['action'],
   additionalProperties: false,
@@ -83,7 +83,7 @@ const OUTPUT = {
 
 const TOOL = {
   name: 'videokit',
-  description: 'Cheap local video inspection (no model calls). Performs dHash key-frame sampling with token estimates, high-fps window revisits, OpenCV object tracking, local OCR, and compact text digests. Use it to look at selected seconds of a video instead of reading every frame.',
+  description: 'Cheap local video inspection (no model calls). Performs dHash key-frame sampling with token estimates, high-fps window revisits, OpenCV object tracking, local OCR, low-fi audio tokens (50 ms DSP features) and compact text digests. Use it to look at selected seconds of a video instead of reading every frame.',
   parameters: PARAMETERS,
   output: OUTPUT,
   timeoutMs: 220000,
