@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "VideoKit",
-    "description": "省 token 的本地视频外周神经：dHash 关键帧扫描、高帧率回看、OpenCV 对象跟踪、本地 OCR 和精简文本摘要。注册一个工具 videokit（动作：scan、revisit、track、ocr、analyze）。需要 Python 3.9+ 并装好 requirements.txt。全部本地运行，不调用模型 API。"
+    "description": "低配的复合视频 + 音频插件：dHash 关键帧扫描、高帧率回看、OpenCV 对象跟踪、本地 OCR、50ms DSP audio tokens 和精简文本摘要。注册一个工具 videokit（动作：scan、revisit、track、ocr、analyze、audio）。需要 Python 3.9+ 并装好 requirements.txt。全部本地运行，不调用模型 API。"
   }
 }
