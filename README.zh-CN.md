@@ -82,6 +82,20 @@ python -m videokit.report video.mp4 out_dir --max-frames 12
 
 去重/关键帧不是新点子；这个仓库只是想给「给大模型省 token 的主动看视频」搭一套能自己调参的小工具。
 
+## DeepSeek Harness 插件
+
+这个仓库同时是一个 DeepSeek Harness bundle（`dsh-videokit`，`engines.dsh: ^0.3.0-rc.3`）。它注册**一个工具 `videokit`**，五个本地 action：
+
+| action | 干什么 |
+| --- | --- |
+| `scan` | 视频 + fps + 阈值 → 抽样/保留帧数、token 估算、变化事件 |
+| `revisit` | 视频 + t0 + t1 + fps → 只对这个时间窗高帧率重扫 |
+| `track` | 视频 + 归一化 bbox → OpenCV MIL 跟踪摘要 |
+| `ocr` | 图片路径，或视频 + t + bbox → 本地 RapidOCR 文字 |
+| `analyze` | 视频（可带 bbox）→ 精简文本摘要 |
+
+需要 PATH 上有 Python 3.9+（或设 `VIDEOKIT_PYTHON`），并 `pip install -r requirements.txt`。插件只跑本地代码，不调用模型 API。可用 DSH 插件管理器（Plugins → Add plugin）或 DSH CLI 安装这个目录；npm 包名是 `dsh-videokit`。
+
 ## LICENSE
 
 [MIT](LICENSE)
