@@ -20,6 +20,7 @@ This project builds that idea in Python using off-the-shelf OpenCV / RapidOCR an
 - `ocr_image(image)` / `ocr_around(...)` — RapidOCR, local Chinese OCR
 - `analyze(...)` / `digest(...)` — fuse `scan` events with `track` state into a few lines of text
 - `build_report(...)` — Markdown/HTML illustrated report (images embedded as data URIs)
+- `audio_tokens(video)` / `audio_highlights(...)` — low-fi audio tokens: 50 ms DSP feature blocks + flux-based onset highlights
 
 **Token estimate**: a public anchor of ~404 image tokens per 768×432 frame (not an exact count for any particular tokenizer — just a yardstick for before/after).
 
@@ -28,12 +29,14 @@ This project builds that idea in Python using off-the-shelf OpenCV / RapidOCR an
 Python 3.9+.
 
 ```bash
-pip install -r requirements.txt
+pip install git+https://github.com/222Cube/videokit.git
+# or, from a clone:
+pip install -e .
 ```
 
-`imageio-ffmpeg` ships its own ffmpeg; an ffmpeg on PATH is also used.
+`imageio-ffmpeg` ships its own ffmpeg; an ffmpeg on PATH is also used. The install pulls numpy, Pillow, opencv-python-headless and RapidOCR; OCR runs locally.
 
-> The code first looks for sibling `工具库/pylibs` and `工具库/pylib_img` folders (the author's local dependency directory), then falls back to normal imports / ffmpeg on PATH. A normal `pip install` is all a clone needs.
+> The source also checks for an optional sibling `工具库` dependency folder used in the author's dev setup; a normal pip install does not need it.
 
 ## Quick start
 
@@ -58,12 +61,23 @@ p = videokit.analyze("video.mp4", bbox_norm=(0.30, 0.40, 0.50, 0.65))
 print(videokit.digest(p))
 ```
 
-CLI:
+## CLI
+
+After `pip install`, the `videokit` command is available (or use `python -m videokit`):
 
 ```bash
-python -m videokit video.mp4 --fps 1 --threshold 8 --sheet sheet.png
-python -m videokit.report video.mp4 out_dir --max-frames 12
+videokit scan video.mp4 --fps 1 --threshold 8
+videokit scan video.mp4 --sheet sheet.png
+videokit revisit video.mp4 72 80 --fps 4
+videokit analyze video.mp4
+videokit analyze video.mp4 --bbox 0.30 0.40 0.50 0.65
+videokit audio video.mp4
+videokit ocr frame.jpg
+videokit ocr video.mp4 77 --bbox 0.30 0.40 0.50 0.65
+videokit report video.mp4 out_dir
 ```
+
+Add `--json` for structured output. `videokit --help` lists every command.
 
 ## Where this came from (measurements / caveats)
 
@@ -84,9 +98,17 @@ python -m videokit.report video.mp4 out_dir --max-frames 12
 
 Dedupe/keyframes are not a new idea; this repo is just a small, tunable kit for "active video reading under a token budget".
 
+## Audio (low-fi audio tokens)
+
+`audio_tokens(video)` extracts 16 kHz mono audio with ffmpeg and turns every 50 ms into a feature block (20/s — the same anchor Astra uses for audio tokens): RMS loudness `db`, spectral centroid `cen`, spectral flatness `flat`, positive spectral flux `flux`, and low/high band energy ratios.
+
+`audio_highlights(tokens)` picks local flux peaks as onset events. With `analyze(..., with_audio=True)` (the default) each visual event gets the nearest audio token, and the digest adds a few `audio onset` lines (at most 1 per 2 s, max 12).
+
+This is a DSP heuristic, not a neural audio codec, and it does not understand speech or music — it only shows when sound gets louder or its spectrum changes.
+
 ## DeepSeek Harness plugin
 
-This repository is also a DeepSeek Harness bundle (`dsh-videokit`, `engines.dsh: ^0.3.0-rc.3`). It registers **one tool, `videokit`**, which exposes five local actions:
+This repository is also a DeepSeek Harness bundle (`dsh-videokit`, `engines.dsh: ^0.3.0-rc.3`). It registers **one tool, `videokit`**, which exposes six local actions:
 
 | action | what it does |
 | --- | --- |
@@ -94,7 +116,8 @@ This repository is also a DeepSeek Harness bundle (`dsh-videokit`, `engines.dsh:
 | `revisit` | video + t0 + t1 + fps → scan only that time window at a higher fps |
 | `track` | video + normalized bbox → OpenCV MIL tracker summary |
 | `ocr` | image path, or video + t + bbox → local RapidOCR text |
-| `analyze` | video (+ optional bbox) → compact text digest |
+| `analyze` | video (+ optional bbox) → compact text digest with audio annotations |
+| `audio` | low-fi audio tokens (50 ms DSP features) and flux highlights |
 
 It needs Python 3.9+ on PATH (or set `VIDEOKIT_PYTHON`) and `pip install -r requirements.txt`. The plugin only runs local code; it does not call any model API. Install the directory with the DSH plugin manager (Plugins → Add plugin) or the DSH CLI; the npm package name is `dsh-videokit`.
 
