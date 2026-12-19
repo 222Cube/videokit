@@ -1,6 +1,6 @@
 {
   "name": "dsh-videokit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "DSH bundle: token-lean local video inspection (dHash key frames, tracking, OCR, digests).",
   "type": "module",
   "license": "MIT",
@@ -17,6 +17,7 @@
     "icon.svg",
     "videokit",
     "requirements.txt",
+    "pyproject.toml",
     "LICENSE",
     "README.md",
     "README.zh-CN.md"
