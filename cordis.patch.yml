@@ -1,0 +1,6 @@
+# dsh-videokit — DSH bundle patch.
+# Installs one Host plugin row that registers the `videokit` tool.
+- insert:
+    - id: videokit
+      name: dsh-videokit
+      config: {}
