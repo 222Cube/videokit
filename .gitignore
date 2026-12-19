@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.pyo
+.work/
+工具库/
+*.mp4
+*.ts
+*.avi
+*.mov
+*.mkv
+*.log
+*.png
+*.jpg
