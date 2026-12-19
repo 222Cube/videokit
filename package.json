@@ -1,7 +1,7 @@
 {
   "name": "dsh-videokit",
   "version": "0.1.1",
-  "description": "DSH bundle: token-lean local video inspection (dHash key frames, tracking, OCR, digests).",
+  "description": "DSH bundle: low-fi composite video + audio inspection for agents (dHash key frames, tracking, OCR, 50 ms audio tokens, digests).",
   "type": "module",
   "license": "MIT",
   "exports": {
@@ -35,6 +35,7 @@
     "dsh-plugin",
     "deepseek-harness",
     "video",
+    "audio",
     "ocr",
     "token"
   ],
