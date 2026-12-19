@@ -68,11 +68,17 @@ def main():
         r = analyze(args["video"], bbox_norm=args.get("bbox"),
                     scan_fps=float(args.get("scan_fps", args.get("fps", 1.0))),
                     threshold=int(args.get("threshold", 8)),
-                    track_fps=float(args.get("track_fps", 10.0)))
+                    track_fps=float(args.get("track_fps", 10.0)),
+                    with_audio=bool(args.get("with_audio", True)))
         out = {"ok": True, "digest": r.get("digest"), "duration": r.get("duration"),
                "sampled_frames": r.get("sampled_frames"), "kept_frames": r.get("kept_frames"),
                "saved_pct": r.get("saved_pct"), "naive_tokens": r.get("naive_tokens"),
                "kept_tokens": r.get("kept_tokens")}
+    elif action == "audio":
+        at = videokit.audio_tokens(args["video"], fps=float(args.get("fps", 20.0)))
+        hi = videokit.audio_highlights(at["tokens"], max_events=int(args.get("max_rows", 12)))
+        out = {"ok": True, "token_count": at["count"], "token_seconds": at["token_seconds"],
+               "duration": at["duration"], "highlights": hi}
     else:
         out = {"ok": False, "error": "unknown action: " + str(action)}
     print(json.dumps(out, ensure_ascii=False))
