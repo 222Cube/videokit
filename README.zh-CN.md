@@ -18,6 +18,7 @@
 - `ocr_image(image)` / `ocr_around(...)`：RapidOCR 本地中文 OCR
 - `analyze(...)` / `digest(...)`：把 `scan` 事件和 `track` 状态合成几行文字摘要
 - `build_report(...)`：产出 Markdown/HTML 图文报告（图片用 data URI 内嵌）
+- `audio_tokens(video)` / `audio_highlights(...)`：低配 audio tokens——每 50ms 一块的 DSP 特征 + 基于频谱通量的声音峰值
 
 **Token 估算**：用公开锚点 768×432 约 404 image tokens/帧（不是某个 tokenizer 的精确值，只是前后比较的尺子）。
 
@@ -26,7 +27,9 @@
 Python 3.9+。
 
 ```bash
-pip install -r requirements.txt
+pip install git+https://github.com/222Cube/videokit.git
+# 或，在 clone 里：
+pip install -e .
 ```
 
 `imageio-ffmpeg` 自带 ffmpeg；如果 PATH 上已有 ffmpeg 也会用。
@@ -56,12 +59,23 @@ p = videokit.analyze("video.mp4", bbox_norm=(0.30, 0.40, 0.50, 0.65))
 print(videokit.digest(p))
 ```
 
-CLI：
+## CLI
+
+`pip install` 后 `videokit` 命令可用（也可以用 `python -m videokit`）：
 
 ```bash
-python -m videokit video.mp4 --fps 1 --threshold 8 --sheet sheet.png
-python -m videokit.report video.mp4 out_dir --max-frames 12
+videokit scan video.mp4 --fps 1 --threshold 8
+videokit scan video.mp4 --sheet sheet.png
+videokit revisit video.mp4 72 80 --fps 4
+videokit analyze video.mp4
+videokit analyze video.mp4 --bbox 0.30 0.40 0.50 0.65
+videokit audio video.mp4
+videokit ocr frame.jpg
+videokit ocr video.mp4 77 --bbox 0.30 0.40 0.50 0.65
+videokit report video.mp4 out_dir
 ```
+
+加 `--json` 输出结构化结果。`videokit --help` 列出所有命令。
 
 ## 这是从哪来的（实测 / 坑）
 
@@ -82,9 +96,17 @@ python -m videokit.report video.mp4 out_dir --max-frames 12
 
 去重/关键帧不是新点子；这个仓库只是想给「给大模型省 token 的主动看视频」搭一套能自己调参的小工具。
 
+## 声音（低配 audio tokens）
+
+`audio_tokens(video)` 用 ffmpeg 抽 16 kHz 单声道音轨，每 50 ms 一块特征（20 token/秒，和 Astra 的音频 token 锚点一致）：RMS 响度 `db`、频谱质心 `cen`、频谱平坦度 `flat`、正向频谱通量 `flux`、低频/高频占比。
+
+`audio_highlights(tokens)` 挑出通量的局部峰值当作声音起音事件。`analyze(..., with_audio=True)`（默认）会把每个画面事件配上最近的 audio token，digest 里追加几条 `audio onset` 行（每 2 秒最多 1 条，最多 12 条）。
+
+这是 DSP 启发式，不是神经音频编码器，也听不懂说话或音乐——只看声音变响、频谱变化。
+
 ## DeepSeek Harness 插件
 
-这个仓库同时是一个 DeepSeek Harness bundle（`dsh-videokit`，`engines.dsh: ^0.3.0-rc.3`）。它注册**一个工具 `videokit`**，五个本地 action：
+这个仓库同时是一个 DeepSeek Harness bundle（`dsh-videokit`，`engines.dsh: ^0.3.0-rc.3`）。它注册**一个工具 `videokit`**，六个本地 action：
 
 | action | 干什么 |
 | --- | --- |
@@ -92,7 +114,8 @@ python -m videokit.report video.mp4 out_dir --max-frames 12
 | `revisit` | 视频 + t0 + t1 + fps → 只对这个时间窗高帧率重扫 |
 | `track` | 视频 + 归一化 bbox → OpenCV MIL 跟踪摘要 |
 | `ocr` | 图片路径，或视频 + t + bbox → 本地 RapidOCR 文字 |
-| `analyze` | 视频（可带 bbox）→ 精简文本摘要 |
+| `analyze` | 视频（可带 bbox）→ 带声音标注的精简文本摘要 |
+| `audio` | 低配 audio tokens（50ms DSP 特征）与通量峰值 |
 
 需要 PATH 上有 Python 3.9+（或设 `VIDEOKIT_PYTHON`），并 `pip install -r requirements.txt`。插件只跑本地代码，不调用模型 API。可用 DSH 插件管理器（Plugins → Add plugin）或 DSH CLI 安装这个目录；npm 包名是 `dsh-videokit`。
 
