@@ -84,6 +84,20 @@ python -m videokit.report video.mp4 out_dir --max-frames 12
 
 Dedupe/keyframes are not a new idea; this repo is just a small, tunable kit for "active video reading under a token budget".
 
+## DeepSeek Harness plugin
+
+This repository is also a DeepSeek Harness bundle (`dsh-videokit`, `engines.dsh: ^0.3.0-rc.3`). It registers **one tool, `videokit`**, which exposes five local actions:
+
+| action | what it does |
+| --- | --- |
+| `scan` | video + fps + threshold → sampled/kept frame counts, token estimate, change events |
+| `revisit` | video + t0 + t1 + fps → scan only that time window at a higher fps |
+| `track` | video + normalized bbox → OpenCV MIL tracker summary |
+| `ocr` | image path, or video + t + bbox → local RapidOCR text |
+| `analyze` | video (+ optional bbox) → compact text digest |
+
+It needs Python 3.9+ on PATH (or set `VIDEOKIT_PYTHON`) and `pip install -r requirements.txt`. The plugin only runs local code; it does not call any model API. Install the directory with the DSH plugin manager (Plugins → Add plugin) or the DSH CLI; the npm package name is `dsh-videokit`.
+
 ## LICENSE
 
 [MIT](LICENSE)
