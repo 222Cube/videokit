@@ -1,0 +1,12 @@
+# -*- coding: utf-8 -*-
+"""videokit — 视频外周神经原型：抽帧→去重→token 估算；对象跟踪；pipeline."""
+from .core import ffmpeg_exe, probe, read_gray_frames, dhash64, hamming, scan, save_sheet, revisit
+from .objects import track_object, motion_tags, crop_around
+from .pipeline import analyze, digest
+from .report import build_report, choose_events
+from .ocr import ocr_image, ocr_around
+
+__all__ = ["ffmpeg_exe", "probe", "read_gray_frames", "dhash64", "hamming", "scan", "save_sheet",
+           "revisit", "track_object", "motion_tags", "crop_around", "analyze", "digest",
+           "build_report", "choose_events", "ocr_image", "ocr_around"]
+__version__ = "0.2.0"
