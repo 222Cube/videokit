@@ -1,0 +1,84 @@
+# videokit
+
+给视觉大模型的「视频外周神经」原型：**抽帧 → 感知哈希去重 → 对象跟踪 / OCR → 事件与图文报告**。
+不调用模型 API、不训练，只做本地预处理，用更少的帧表达更多信息。
+
+> 早期原型（2026-12-18 起）。公开出来是想找人一起用、一起挑毛病。
+
+## 能干什么
+
+- `probe(video)`：时长 / 分辨率 / fps
+- `scan(video, fps=1, threshold=8)`：按 fps 抽帧；64-bit dHash 与**上一张留下的关键帧**比，汉明距离 ≥ 阈值才留下 → 返回 `events`（t / dh / mad）和 token 估算
+- `revisit(video, t0, t1, fps=8)` 或 `scan(..., start=, duration=)`：对某段视频高帧率回看（时间戳仍是全片的）
+- `track_object(video, bbox_norm, fps=10)`：OpenCV `TrackerMIL` + HSV 颜色直方图 + bbox 位移/速度；`motion_tags()` 给粗的 moving/still
+- `crop_around(video, t, bbox_norm, pad=1.5)`：按对象附近裁一小块（留给 OCR / 给模型看）
+- `ocr_image(image)` / `ocr_around(...)`：RapidOCR 本地中文 OCR
+- `analyze(...)` / `digest(...)`：把 `scan` 事件和 `track` 状态合成几行文字摘要
+- `build_report(...)`：产出 Markdown/HTML 图文报告（图片用 data URI 内嵌）
+
+**Token 估算**：用公开锚点 768×432 约 404 image tokens/帧（不是某个 tokenizer 的精确值，只是前后比较的尺子）。
+
+## 安装
+
+Python 3.9+。
+
+```bash
+pip install -r requirements.txt
+```
+
+`imageio-ffmpeg` 自带 ffmpeg；如果 PATH 上已有 ffmpeg 也会用。
+
+> 代码里会先找同级的 `工具库/pylibs`、`工具库/pylib_img`（作者本地放依赖的目录），没有就回退到普通的 import / PATH 上的 ffmpeg。公开克隆时正常 pip 安装即可。
+
+## 快速开始
+
+```python
+import videokit
+
+r = videokit.scan("video.mp4", fps=1.0, threshold=8)
+print(r["sampled_frames"], "->", r["kept_frames"], "frames; saved", r["saved_pct"], "%")
+print([e["t"] for e in r["events"]])
+
+# 高帧率回看某一段
+r2 = videokit.revisit("video.mp4", 72, 80, fps=4.0, threshold=8)
+
+# 第一帧框住的归一化 bbox: (x0, y0, x1, y1) ∈ [0,1]
+tr = videokit.track_object("video.mp4", (0.30, 0.40, 0.50, 0.65), fps=10.0)
+
+# 从截图读字（本地 OCR）
+print(videokit.ocr_image("frame.jpg")[:3])
+
+# scan + track → 文字摘要
+p = videokit.analyze("video.mp4", bbox_norm=(0.30, 0.40, 0.50, 0.65))
+print(videokit.digest(p))
+```
+
+CLI：
+
+```bash
+python -m videokit video.mp4 --fps 1 --threshold 8 --sheet sheet.png
+python -m videokit.report video.mp4 out_dir --max-frames 12
+```
+
+## 这是从哪来的（实测 / 坑）
+
+- 对**几乎不动的录屏**：4 秒 60fps → 1fps 抽 4 帧，留 1 帧（tokens 1616 → 404，省 75%）
+- 对**一直在动的游戏画面**：183 秒 → 1fps 抽 182 帧，留 85 帧（省 53.3%）
+- 去重只省「重复」；真正省的是**只给模型看挑出来的关键帧**。还没有做「去重前后答案质量」的 A/B 评测——这是下一步。
+- TrackerMIL 对每步位移敏感：合成测试里 5fps 跟丢、10–15fps 跟住。初始 bbox 要人给；遮挡后重认还没做。
+- OCR 用的是 RapidOCR（rapidocr_onnxruntime）自带的中文 ONNX 模型；第一次跑要加载几秒。
+- 图文报告的图片用 base64 嵌在 md/html 里，不依赖相对路径；某些 Markdown 预览器会不显示 data URI，用浏览器开 `report.html` 最稳。
+- 轨迹/语义动作（「在发射」「在挨打」）还没做，现在只有位移、颜色相关度和粗的 moving/still。
+
+## 相关工具（不是我们发明的）
+
+- [PySceneDetect](https://github.com/Breakthrough/PySceneDetect) — 场景切换检测
+- [ImageHash](https://github.com/JohannesBuchner/imagehash) — aHash/pHash/dHash/wHash
+- [videohash](https://github.com/akamhy/videohash) — 视频级近重复检测
+- [Video_Page_Extractor](https://github.com/davidhc1230/Video_Page_Extractor) — PHash + SSIM 选稳定帧
+
+去重/关键帧不是新点子；这个仓库只是想给「给大模型省 token 的主动看视频」搭一套能自己调参的小工具。
+
+## LICENSE
+
+[MIT](LICENSE)
