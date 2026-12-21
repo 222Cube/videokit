@@ -14,6 +14,7 @@
 
 - `probe(video)`：时长 / 分辨率 / fps
 - `scan(video, fps=1, threshold=8)`：按 fps 抽帧；64-bit dHash 与**上一张留下的关键帧**比，汉明距离 ≥ 阈值才留下 → 返回 `events`（t / dh / mad）和 token 估算
+- `scan_adaptive(video, budget_frames=12, candidate_fps=4)`：**0.1.2 新增，预算感知两级抽帧**——先用更高 fps 做廉价的低清密探，按局部变化能量（`dh + mad`）给候选帧打分，再用「能量加权分层分位数」保留至多 `budget_frames` 张代表帧；变化密集处多留，少量均匀底噪保证安静段不被完全丢掉，第 0 帧必留。`kept_tokens` 由帧预算封顶
 - `revisit(video, t0, t1, fps=8)` 或 `scan(..., start=, duration=)`：对某段视频高帧率回看（时间戳仍是全片的）
 - `track_object(video, bbox_norm, fps=10)`：OpenCV `TrackerMIL` + HSV 颜色直方图 + bbox 位移/速度；`motion_tags()` 给粗的 moving/still
 - `crop_around(video, t, bbox_norm, pad=1.5)`：按对象附近裁一小块（留给 OCR / 给模型看）
@@ -47,6 +48,10 @@ r = videokit.scan("video.mp4", fps=1.0, threshold=8)
 print(r["sampled_frames"], "->", r["kept_frames"], "frames; saved", r["saved_pct"], "%")
 print([e["t"] for e in r["events"]])
 
+# 0.1.2：最多保留 12 帧，变化越密的地方分到越多预算
+rb = videokit.scan_adaptive("video.mp4", budget_frames=12, candidate_fps=4.0)
+print(rb["sampled_frames"], "cheap candidates ->", rb["kept_frames"], "frames;", rb["kept_tokens"], "tokens")
+
 # 高帧率回看某一段
 r2 = videokit.revisit("video.mp4", 72, 80, fps=4.0, threshold=8)
 
@@ -67,6 +72,7 @@ print(videokit.digest(p))
 
 ```bash
 videokit scan video.mp4 --fps 1 --threshold 8
+videokit scan video.mp4 --budget-frames 12 --candidate-fps 4
 videokit scan video.mp4 --sheet sheet.png
 videokit revisit video.mp4 72 80 --fps 4
 videokit analyze video.mp4
@@ -78,6 +84,26 @@ videokit report video.mp4 out_dir
 ```
 
 加 `--json` 输出结构化结果。`videokit --help` 列出所有命令。
+
+## 预算感知抽帧（0.1.2，2026-12-21）
+
+`scan_adaptive` / `videokit scan --budget-frames N` 是**不训练、不依赖问题 query 的本地前端启发式**，想法来自最近的长视频效率论文：
+
+- *Rethinking Long-Video Efficiency: A Joint Allocation Perspective on Frames, Pixels, and Front-End Latency*（NeurIPS 2026）：帧数、单帧分辨率、前端延迟应该一起分预算，不是死抽 fps。
+- *GMM-EVA: Gaussian Mixture Modeling for Event-Aware Visual Allocation in Long Video Understanding*（arXiv:2607.12557）：事件密集段多分关键帧预算，次要区域留轻量上下文。
+- *FOCUS: Efficient Keyframe Selection for Long Video Understanding*（arXiv:2510.27280）、*K-frames*（arXiv:2510.13891）和综述 *When Tokens Talk Too Much*（arXiv:2507.20198）也是相关方向（无需训练的关键帧预算分配 / token 压缩）。
+
+这个仓库实际实现的只是**小汐的轻量近似，不是复现论文**：按 `candidate_fps` 抽低清灰度候选帧；每帧能量 = 与前一候选帧的 dHash 汉明距离 + 像素平均绝对差；3 帧滑动平均；加一个「均值 5%」的均匀底噪做保底；然后取累计能量的 `budget_frames-1` 个加权分位点（加第 0 帧）。全程本地，不调模型、不训练，也还没有语义相关性打分。
+
+本机小测（2026-12-21）：
+
+| 片段 | 廉价候选 | `budget_frames` | 留下 | 图像 token 估算 |
+| --- | ---: | ---: | ---: | ---: |
+| `seg.ts`（4 秒，2560×1440，几乎不动） | 8 帧 @2fps | 3 | 3 | 1,212（全网 3,232，省 62.5%） |
+| `q37.mp4`（12.5 秒，1080×1920） | 25 帧 @2fps | 4 / 8 / 12 | 4 / 8 / 12 | 1,616 / 3,232 / 4,848 |
+| `q37.mp4` | 50 帧 @4fps | 12 | 12 | 4,848（全网 20,200，省 76.0%） |
+
+同段 `q37.mp4` 的旧 dHash 基线（1/2/4 fps）留 3/4/4 帧（1,212/1,616/1,616 tokens）。预算模式是「你来定输出最多保留几帧」，用更密的廉价探查换事件感知分配——**不是每个片段都一定比 dHash 更少**。**还没做 VLM 答案质量 A/B**，上面只是 token/覆盖代理指标。
 
 ## 这是从哪来的（实测 / 坑）
 

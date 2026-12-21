@@ -58,6 +58,8 @@ const PARAMETERS = {
     video: { type: 'string', description: 'Path to a local video file (scan/revisit/track/analyze).' },
     fps: { type: 'number', description: 'Sampling fps. Default: 1 for scan; 8 for revisit; 10 for track.' },
     threshold: { type: 'number', description: 'dHash Hamming threshold (0–64). A frame is kept if it differs from the last kept frame by at least this much. Default 8.' },
+    budget_frames: { type: 'number', description: 'scan: budget-aware mode (0.1.2). Probe densely at candidate_fps, then keep at most this many frames — more where visual change is dense, a small floor for temporal coverage. Overrides fixed fps/threshold mode.' },
+    candidate_fps: { type: 'number', description: 'scan with budget_frames: dense low-res probe fps (default 4).' },
     t0: { type: 'number', description: 'revisit window start in seconds.' },
     t1: { type: 'number', description: 'revisit window end in seconds.' },
     bbox: { type: 'array', items: { type: 'number' }, description: '[x0,y0,x1,y1] normalized to 0..1 on the first frame. Required for track; optional for analyze; used by ocr when a video+t crop is given.' },

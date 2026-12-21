@@ -31,14 +31,23 @@ def main():
     action = sys.argv[1]
     args = json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}
     import videokit  # noqa: F401  (bridge.py sits at the package root with videokit/)
-    from videokit import scan, revisit, track_object, ocr_image, analyze
+    from videokit import scan, scan_adaptive, revisit, track_object, ocr_image, analyze
 
     if action == "scan":
         n = int(args.get("tokens_per_frame", 404))
-        r = scan(args["video"], fps=float(args.get("fps", 1.0)),
-                 threshold=int(args.get("threshold", 8)),
-                 tokens_per_frame=n, with_audio=bool(args.get("with_audio", False)))
+        if args.get("budget_frames") is not None:
+            # 0.1.2: budget-aware mode — dense cheap probe + event-energy quantiles.
+            r = scan_adaptive(args["video"], budget_frames=int(args["budget_frames"]),
+                              candidate_fps=float(args.get("candidate_fps", 4.0)),
+                              tokens_per_frame=n, with_audio=bool(args.get("with_audio", False)))
+        else:
+            r = scan(args["video"], fps=float(args.get("fps", 1.0)),
+                     threshold=int(args.get("threshold", 8)),
+                     tokens_per_frame=n, with_audio=bool(args.get("with_audio", False)))
         out = _shape_scan(r)
+        if r.get("mode"):
+            out["mode"] = r.get("mode")
+            out["budget_frames"] = r.get("budget_frames")
     elif action == "revisit":
         r = revisit(args["video"], float(args["t0"]), float(args["t1"]),
                     fps=float(args.get("fps", 8.0)), threshold=int(args.get("threshold", 8)))

@@ -16,6 +16,7 @@ This project builds that idea in Python using off-the-shelf OpenCV / RapidOCR an
 
 - `probe(video)` — duration / resolution / fps
 - `scan(video, fps=1, threshold=8)` — sample at `fps`; compare a 64-bit dHash against the **last kept** key frame, keep the frame only if the Hamming distance is ≥ `threshold`; returns `events` (t / dh / mad) plus a token estimate
+- `scan_adaptive(video, budget_frames=12, candidate_fps=4)` — **new in 0.1.2, budget-aware two-level scan**: probe densely and cheaply, score every candidate by local change energy (`dh + mad`), then keep at most `budget_frames` representatives with energy-weighted stratified quantiles. More frames land in busy stretches, a small uniform floor keeps quiet context covered, frame 0 is always kept. `kept_tokens` is bounded by the frame budget.
 - `revisit(video, t0, t1, fps=8)` or `scan(..., start=, duration=)` — re-sample a time window at a higher fps (timestamps stay in the original timeline)
 - `track_object(video, bbox_norm, fps=10)` — OpenCV `TrackerMIL` + HSV colour histogram + bbox motion / speed; `motion_tags()` gives a coarse moving/still tag
 - `crop_around(video, t, bbox_norm, pad=1.5)` — crop a patch around the object (for OCR, or to show a model)
@@ -49,6 +50,10 @@ r = videokit.scan("video.mp4", fps=1.0, threshold=8)
 print(r["sampled_frames"], "->", r["kept_frames"], "frames; saved", r["saved_pct"], "%")
 print([e["t"] for e in r["events"]])
 
+# 0.1.2: keep at most 12 frames, spending them where the visual change is dense
+rb = videokit.scan_adaptive("video.mp4", budget_frames=12, candidate_fps=4.0)
+print(rb["sampled_frames"], "cheap candidates ->", rb["kept_frames"], "frames;", rb["kept_tokens"], "tokens")
+
 # revisit a segment at a higher frame rate
 r2 = videokit.revisit("video.mp4", 72, 80, fps=4.0, threshold=8)
 
@@ -69,6 +74,7 @@ After `pip install`, the `videokit` command is available (or use `python -m vide
 
 ```bash
 videokit scan video.mp4 --fps 1 --threshold 8
+videokit scan video.mp4 --budget-frames 12 --candidate-fps 4
 videokit scan video.mp4 --sheet sheet.png
 videokit revisit video.mp4 72 80 --fps 4
 videokit analyze video.mp4
@@ -80,6 +86,28 @@ videokit report video.mp4 out_dir
 ```
 
 Add `--json` for structured output. `videokit --help` lists every command.
+
+## Budget-aware scan (0.1.2, 2026-12-21)
+
+`scan_adaptive` / `videokit scan --budget-frames N` is a **training-free, query-free
+front-end heuristic** motivated by recent long-video efficiency work:
+
+- *Rethinking Long-Video Efficiency: A Joint Allocation Perspective on Frames, Pixels, and Front-End Latency* (NeurIPS 2026) argues for allocating a token budget jointly across frames/resolution/front-end latency rather than fixed-fps selection.
+- *GMM-EVA: Gaussian Mixture Modeling for Event-Aware Visual Allocation in Long Video Understanding* (arXiv:2607.12557) allocates more key-frame budget to event-dense regions and keeps lighter context elsewhere.
+- *FOCUS: Efficient Keyframe Selection for Long Video Understanding* (arXiv:2510.27280), *K-frames* (arXiv:2510.13891) and the survey *When Tokens Talk Too Much* (arXiv:2507.20198) survey related training-free budget allocation / token compression.
+
+What this repo actually implements is **our own lightweight approximation, not a reproduction of those papers**:
+dense low-res probing at `candidate_fps`; per-candidate energy = dHash Hamming distance + mean absolute pixel difference from the previous candidate; a 3-sample moving average; a 5%-of-mean uniform floor; then `budget_frames - 1` weighted quantiles of the cumulative energy plus frame 0. Output stays local (no model call, no training, no semantic relevance scorer yet).
+
+Local sanity checks (same machine, 2026-12-21):
+
+| clip | dense cheap candidates | `budget_frames` | kept | kept image-token estimate |
+| --- | ---: | ---: | ---: | ---: |
+| `seg.ts` (4 s, 2560×1440, nearly static) | 8 @2 fps | 3 | 3 | 1,212 (from 3,232 dense; −62.5%) |
+| `q37.mp4` (12.5 s, 1080×1920) | 25 @2 fps | 4 / 8 / 12 | 4 / 8 / 12 | 1,616 / 3,232 / 4,848 |
+| `q37.mp4` | 50 @4 fps | 12 | 12 | 4,848 (from 20,200 dense; −76.0%) |
+
+Baseline on `q37.mp4`: fixed dHash at 1/2/4 fps kept 3/4/4 frames (1,212/1,616/1,616 tokens). The budget mode trades a **user-chosen fixed output budget** for denser probing and event-aware allocation; it does not magically dominate dHash on every clip. We have **not** run a VLM answer-accuracy A/B yet — numbers above are token/coverage proxies only.
 
 ## Where this came from (measurements / caveats)
 

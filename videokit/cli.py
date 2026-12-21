@@ -3,6 +3,7 @@
 
 Usage:
   videokit scan VIDEO [--fps 1] [--threshold 8] [--json]
+  videokit scan VIDEO --budget-frames 12 [--candidate-fps 4] [--json]   # budget-aware
   videokit revisit VIDEO T0 T1 [--fps 8] [--json]
   videokit analyze VIDEO [--bbox X0 Y0 X1 Y1] [--no-audio] [--json]
   videokit track VIDEO --bbox X0 Y0 X1 Y1 [--fps 10] [--json]
@@ -25,8 +26,12 @@ def _print_scan(r: dict) -> None:
     print("video: %s" % r.get("video"))
     print("duration %.2fs | sampled %.1f fps | window start %s len %s" % (
         r.get("duration") or 0, r.get("fps") or 0, r.get("start"), r.get("window")))
-    print("sampled %s -> kept %s frames (dHash threshold %s) | saved %s%%" % (
-        r.get("sampled_frames"), r.get("kept_frames"), r.get("threshold"), r.get("saved_pct")))
+    if r.get("mode") == "adaptive_budget":
+        print("budget-aware: %s dense candidates -> kept %s frames (budget %s, event-energy quantiles) | saved %s%%" % (
+            r.get("sampled_frames"), r.get("kept_frames"), r.get("budget_frames"), r.get("saved_pct")))
+    else:
+        print("sampled %s -> kept %s frames (dHash threshold %s) | saved %s%%" % (
+            r.get("sampled_frames"), r.get("kept_frames"), r.get("threshold"), r.get("saved_pct")))
     print("estimated image tokens: %s -> %s" % (r.get("naive_tokens"), r.get("kept_tokens")))
     print("events (t, dh, mad):")
     for e in r.get("events", []):
@@ -34,9 +39,14 @@ def _print_scan(r: dict) -> None:
 
 
 def cmd_scan(a) -> None:
-    from .core import scan
-    r = scan(a.video, fps=a.fps, threshold=a.threshold, tokens_per_frame=a.tokens_per_frame,
-             with_audio=a.with_audio, start=a.start, duration=a.duration)
+    from .core import scan, scan_adaptive
+    if a.budget_frames is not None:
+        r = scan_adaptive(a.video, budget_frames=a.budget_frames, candidate_fps=a.candidate_fps,
+                          tokens_per_frame=a.tokens_per_frame, with_audio=a.with_audio,
+                          start=a.start, duration=a.duration)
+    else:
+        r = scan(a.video, fps=a.fps, threshold=a.threshold, tokens_per_frame=a.tokens_per_frame,
+                 with_audio=a.with_audio, start=a.start, duration=a.duration)
     if a.sheet:
         from .core import save_sheet
         save_sheet(r, a.sheet)
@@ -127,6 +137,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("video")
     p.add_argument("--fps", type=float, default=1.0, help="frames sampled per second (default 1)")
     p.add_argument("--threshold", type=int, default=8, help="dHash Hamming threshold 0-64 (default 8)")
+    p.add_argument("--budget-frames", type=int, default=None,
+                   help="budget-aware mode: dense cheap probe, then keep at most this many frames (event-energy quantiles)")
+    p.add_argument("--candidate-fps", type=float, default=4.0,
+                   help="dense probe fps for --budget-frames mode (default 4)")
     p.add_argument("--tokens-per-frame", type=int, default=404)
     p.add_argument("--with-audio", action="store_true", help="add an audio-token estimate")
     p.add_argument("--start", type=float, default=0.0)

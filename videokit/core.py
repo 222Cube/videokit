@@ -155,6 +155,120 @@ def scan(video: str | os.PathLike, fps: float = 1.0, threshold: int = 8,
     }
 
 
+def _energy_budget_indices(energies: np.ndarray, budget: int, smooth: int = 3) -> list[int]:
+    """Pick at most `budget` candidate indices: first frame + energy-weighted quantiles.
+
+    Training-free, query-free adaptation of the budget-allocation idea in recent
+    long-video efficiency work: spend more frames where visual change (a cheap
+    proxy for events) is dense, while a small uniform floor keeps temporal
+    coverage. This is NOT a reproduction of those papers (no VLM relevance
+    scores / per-frame resolution control yet).
+    """
+    n = len(energies)
+    if budget <= 0 or n == 0:
+        return []
+    if n <= budget:
+        return list(range(n))
+    if budget == 1:
+        return [0]
+    e = np.asarray(energies, dtype=np.float64)
+    s = max(1, int(smooth))
+    if s > 1:
+        e = np.convolve(e, np.ones(s, dtype=np.float64) / s, mode="same")[:n]
+    scores = np.maximum(e[1:], 0.0)
+    positive = scores[scores > 0]
+    floor = (float(positive.mean()) * 0.05) if len(positive) else 1.0
+    weights = scores + floor
+    k = budget - 1
+    cdf = np.cumsum(weights)
+    targets = (np.arange(k, dtype=np.float64) + 0.5) / k * float(cdf[-1])
+    chosen: set[int] = set()
+    for target in targets:
+        idx = int(np.searchsorted(cdf, target, side="left")) + 1
+        if idx >= n:
+            idx = n - 1
+        if idx in chosen:
+            # A very dense burst can make several quantiles land on one sample.
+            # Keep the extra budget in that neighbourhood instead of discarding it.
+            for d in range(1, n):
+                for j in (idx - d, idx + d):
+                    if 1 <= j < n and j not in chosen:
+                        idx = j
+                        break
+                if idx not in chosen:
+                    break
+        chosen.add(idx)
+    if len(chosen) < k:
+        for j in np.argsort(-weights):
+            idx = int(j) + 1
+            if idx not in chosen:
+                chosen.add(idx)
+                if len(chosen) == k:
+                    break
+    return [0] + sorted(chosen)
+
+
+def scan_adaptive(video: str | os.PathLike, budget_frames: int = 12,
+                  candidate_fps: float = 4.0, size: int = 64, tokens_per_frame: int = 404,
+                  with_audio: bool = False, start: float = 0.0,
+                  duration: float | None = None, smooth: int = 3) -> dict[str, Any]:
+    """Budget-aware two-level scan (videokit 0.1.2).
+
+    Instead of keeping every dHash event at a fixed fps, probe densely and cheaply
+    at `candidate_fps`, score each candidate by local change energy (dHash
+    Hamming + pixel MAD), then keep exactly `budget_frames` representatives via
+    change-energy-weighted stratified quantiles. More frames go to busy periods;
+    a small uniform floor preserves coverage of quiet context; frame 0 is always
+    kept. Output tokens estimate is bounded by `budget_frames * tokens_per_frame`.
+
+    Inspired by (not a reimplementation of) training-free long-video budget
+    allocation work such as GMM-EVA (event-aware allocation), FOCUS and the
+    2026 NeurIPS joint frames/pixels allocation line. No model API / no training;
+    relevance is visual-change only, so this is still a query-free heuristic.
+    """
+    if budget_frames < 1:
+        raise ValueError("budget_frames must be >= 1")
+    info = probe(video)
+    frames, afps = read_gray_frames(video, fps=candidate_fps, size=size, start=start, duration=duration)
+    n = len(frames)
+    hashes: list[int] = []
+    dh_arr = np.zeros(n, dtype=np.int32)
+    mad_arr = np.zeros(n, dtype=np.float64)
+    energies = np.zeros(n, dtype=np.float64)
+    prev_gray = None
+    prev_hash = None
+    for i, g in enumerate(frames):
+        h = dhash64(g)
+        hashes.append(h)
+        if prev_hash is not None:
+            dh_arr[i] = hamming(h, prev_hash)
+            mad_arr[i] = float(np.mean(np.abs(g.astype(np.int16) - prev_gray.astype(np.int16))))
+            energies[i] = float(dh_arr[i]) + float(mad_arr[i])
+        prev_gray, prev_hash = g, h
+    picked = _energy_budget_indices(energies, int(budget_frames), smooth=smooth)
+    events = []
+    for idx in picked:
+        events.append({"index": idx, "t": round(start + idx / afps, 2) if afps else start,
+                       "hash": int(hashes[idx]), "dh": int(dh_arr[idx]),
+                       "mad": round(float(mad_arr[idx]), 1), "energy": round(float(energies[idx]), 2)})
+    full_dur = info.get("duration") or (n / afps if afps else 0)
+    win_dur = duration if duration is not None else max(0.0, full_dur - start)
+    audio_tokens = int(round(win_dur * 20)) if with_audio else 0
+    naive = n * tokens_per_frame + audio_tokens
+    kept = len(events) * tokens_per_frame + audio_tokens
+    return {
+        "video": str(video), "probe": info, "fps": afps, "duration": full_dur,
+        "window": win_dur, "start": start,
+        "sampled_frames": n, "kept_frames": len(events),
+        "threshold": None, "budget_frames": int(budget_frames),
+        "mode": "adaptive_budget", "strategy": "event-energy weighted stratified quantiles",
+        "candidate_fps": candidate_fps, "smoothing": int(smooth),
+        "events": events, "naive_tokens": naive, "kept_tokens": kept,
+        "saved_pct": (0.0 if naive == 0 else round((1 - kept / naive) * 100, 1)),
+        "assumption": "768x432 ~= 404 image tokens/frame; audio 20 tokens/s (only if with_audio)",
+    }
+
+
 def revisit(video: str | os.PathLike, t0: float, t1: float, fps: float = 8.0,
             threshold: int = 8, **kw) -> dict[str, Any]:
     """主动回看：[t0, t1] 秒这段用更高 fps 重抽一遍（时间戳仍是原视频的）。"""
