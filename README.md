@@ -111,7 +111,9 @@ Local sanity checks (same machine, 2026-12-21):
 | `q37.mp4` (12.5 s, 1080×1920) | 25 @2 fps | 4 / 8 / 12 | 4 / 8 / 12 | 1,616 / 3,232 / 4,848 |
 | `q37.mp4` | 50 @4 fps | 12 | 12 | 4,848 (from 20,200 dense; −76.0%) |
 
-Baseline on `q37.mp4`: fixed dHash at 1/2/4 fps kept 3/4/4 frames (1,212/1,616/1,616 tokens). The budget mode trades a **user-chosen fixed output budget** for denser probing and event-aware allocation; it does not magically dominate dHash on every clip. We have **not** run a VLM answer-accuracy A/B yet — numbers above are token/coverage proxies only.
+Baseline on `q37.mp4`: fixed dHash at 1/2/4 fps kept 3/4/4 frames (1,212/1,616/1,616 tokens). The budget mode trades a **user-chosen fixed output budget** for denser probing and event-aware allocation; it does not magically dominate dHash on every clip. The numbers above are token/coverage proxies only.
+
+**VLM answer-quality check (tiny pilot, 2026-12-22) — inconclusive.** We ran a blind micro-pilot on these two clips: fixed dHash at 4 fps vs `scan_adaptive` at the same frame count (2 and 4 frames), two questions per clip, one `deepseek-flash` answerer call per cell. Both conditions answered the two global questions correctly. On `seg.ts`, the adaptive set's last frame was at 1.50 s (countdown `00:03`) and missed the final state (`00:01` at 3.75 s, which the dHash set had); on a fine-detail question about `q37.mp4` one call succeeded and another said the text was too blurry even though both sets contain the same t=0 frame. With n=2 clips / 4 questions, shared first frames and barely moving content, this is **not** evidence that one method preserves answer quality better — it only surfaces an end-of-clip coverage risk for the energy-only selector. Details: [A_B_pilot_2026-12-22.md](A_B_pilot_2026-12-22.md).
 
 ## Where this came from (measurements / caveats)
 

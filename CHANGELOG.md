@@ -5,6 +5,10 @@
 - README (EN + zh-CN): add the declauded badge and a No Claude note (local
   DeepSeek Harness tool; no Claude integration, Anthropic API calls, or Claude
   Code dependency).
+- Add a blind VLM answer-quality micro-pilot report (`A_B_pilot_2026-12-22.md`):
+  dHash@4fps vs `scan_adaptive` at equal frame counts, 2 clips × 2 questions,
+  one `deepseek-flash` answerer per cell. Inconclusive; it exposed a possible
+  end-of-clip coverage gap for the energy selector and no reliable ranking.
 
 ## 0.1.2 — 2026-12-21
 
