@@ -10,6 +10,10 @@
 >
 > 早期原型（2026-12-18 起）。公开出来是想找人一起用、一起挑毛病。
 
+[![declauded](https://raw.githubusercontent.com/delip/declauded/main/declauded.svg)](https://github.com/delip/declauded)
+
+**No Claude** — videokit 是给 DeepSeek Harness 做的本地工具：不集成 Claude、不调用 Anthropic API，也不依赖 Claude Code。
+
 ## 能干什么
 
 - `probe(video)`：时长 / 分辨率 / fps

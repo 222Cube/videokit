@@ -12,6 +12,10 @@ This project builds that idea in Python using off-the-shelf OpenCV / RapidOCR an
 
 中文版：[README.zh-CN.md](README.zh-CN.md)
 
+[![declauded](https://raw.githubusercontent.com/delip/declauded/main/declauded.svg)](https://github.com/delip/declauded)
+
+**No Claude** — videokit is built for DeepSeek Harness and runs locally: it does not integrate Claude, call Anthropic APIs, or depend on Claude Code.
+
 ## What it does
 
 - `probe(video)` — duration / resolution / fps

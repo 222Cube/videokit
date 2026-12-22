@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- README (EN + zh-CN): add the declauded badge and a No Claude note (local
+  DeepSeek Harness tool; no Claude integration, Anthropic API calls, or Claude
+  Code dependency).
+
 ## 0.1.2 — 2026-12-21
 
 - Added `videokit.scan_adaptive(video, budget_frames=12, candidate_fps=4.0)`:
