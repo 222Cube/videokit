@@ -11,6 +11,7 @@
 > 早期原型（2026-12-18 起）。公开出来是想找人一起用、一起挑毛病。
 
 [![declauded](https://raw.githubusercontent.com/delip/declauded/main/declauded.svg)](https://github.com/delip/declauded)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)
 
 **No Claude** — videokit 是给 DeepSeek Harness 做的本地工具：不集成 Claude、不调用 Anthropic API，也不依赖 Claude Code。
 
@@ -155,4 +156,4 @@ videokit report video.mp4 out_dir
 
 ## LICENSE
 
-[MIT](LICENSE)
+[MITNC-1.1](LICENSE) — MIT + No Capture；source-available，不是 OSI 开源。

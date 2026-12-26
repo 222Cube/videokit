@@ -1,9 +1,9 @@
 {
   "name": "dsh-videokit",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "DSH bundle: low-fi composite video + audio inspection for agents (dHash key frames, tracking, OCR, 50 ms audio tokens, digests).",
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "exports": {
     ".": "./index.js",
     "./locale/*.json": "./locale/*.json",

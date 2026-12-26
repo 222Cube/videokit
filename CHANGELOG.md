@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 — 2026-12-26
 
+- Relicensed from MIT to **MITNC-1.1** (MIT + No Capture, `LicenseRef-MITNC-1.1`);
+  source-available, not OSI open source. Versions already published under MIT
+  (including 0.1.2) remain MIT.
 - README (EN + zh-CN): add the declauded badge and a No Claude note (local
   DeepSeek Harness tool; no Claude integration, Anthropic API calls, or Claude
   Code dependency).

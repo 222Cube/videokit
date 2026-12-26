@@ -13,6 +13,7 @@ This project builds that idea in Python using off-the-shelf OpenCV / RapidOCR an
 中文版：[README.zh-CN.md](README.zh-CN.md)
 
 [![declauded](https://raw.githubusercontent.com/delip/declauded/main/declauded.svg)](https://github.com/delip/declauded)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)
 
 **No Claude** — videokit is built for DeepSeek Harness and runs locally: it does not integrate Claude, call Anthropic APIs, or depend on Claude Code.
 
@@ -159,4 +160,4 @@ It needs Python 3.9+ on PATH (or set `VIDEOKIT_PYTHON`) and `pip install -r requ
 
 ## LICENSE
 
-[MIT](LICENSE)
+[MITNC-1.1](LICENSE) — MIT + No Capture; source-available, not OSI open source.
