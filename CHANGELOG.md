@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4 — 2026-12-29
+
+- DSH compatibility metadata updated to `engines.dsh: ^0.4.0-rc.1`
+  (current DeepSeek Harness desktop runtime). No functional changes; the
+  video/audio inspection code, tool actions and documentation remain as in
+  0.1.3. Version metadata aligned to 0.1.4 (`package.json`, `pyproject.toml`,
+  `videokit/__init__.py`, README engines references).
+
 ## 0.1.3 — 2026-12-26
 
 - Relicensed from MIT to **MITNC-1.1** (MIT + No Capture, `LicenseRef-MITNC-1.1`);

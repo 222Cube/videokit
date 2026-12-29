@@ -145,7 +145,7 @@ This is a DSP heuristic, not a neural audio codec, and it does not understand sp
 
 ## DeepSeek Harness plugin
 
-This repository is also a DeepSeek Harness bundle (`dsh-videokit`, `engines.dsh: ^0.3.0-rc.3`). It registers **one tool, `videokit`**, which exposes six local actions:
+This repository is also a DeepSeek Harness bundle (`dsh-videokit`, `engines.dsh: ^0.4.0-rc.1`). It registers **one tool, `videokit`**, which exposes six local actions:
 
 | action | what it does |
 | --- | --- |

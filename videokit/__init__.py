@@ -13,4 +13,4 @@ __all__ = ["ffmpeg_exe", "probe", "read_gray_frames", "dhash64", "hamming", "sca
            "revisit", "track_object", "motion_tags", "crop_around", "analyze", "digest",
            "build_report", "choose_events", "ocr_image", "ocr_around",
            "extract_audio", "audio_tokens", "audio_highlights"]
-__version__ = "0.1.3"
+__version__ = "0.1.4"

@@ -141,7 +141,7 @@ videokit report video.mp4 out_dir
 
 ## DeepSeek Harness 插件
 
-这个仓库同时是一个 DeepSeek Harness bundle（`dsh-videokit`，`engines.dsh: ^0.3.0-rc.3`）。它注册**一个工具 `videokit`**，六个本地 action：
+这个仓库同时是一个 DeepSeek Harness bundle（`dsh-videokit`，`engines.dsh: ^0.4.0-rc.1`）。它注册**一个工具 `videokit`**，六个本地 action：
 
 | action | 干什么 |
 | --- | --- |
